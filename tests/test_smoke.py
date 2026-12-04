@@ -2,7 +2,7 @@ import requests
 
 BASE_URL = "http://localhost:3000"
 
-def test_login_withPvalid_credentials_returns_200():
+def test_login_with_valid_credentials_returns_200():
     payload = {
         "username": "admin",
         "password": "87654321"
