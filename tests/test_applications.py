@@ -1,11 +1,14 @@
+from clients.applications_client import ApplicationsClient
+
+
 def test_create_application_returns_201(
-    authenticated_session, base_url, created_company
+    applications_client: ApplicationsClient, created_company
 ):
     payload = {
         "company_id": created_company["id"],
         "job_title": "Junior QA Analyst",
     }
-    response = authenticated_session.post(f"{base_url}/api/applications", json=payload)
+    response = applications_client.create_application(payload)
 
     assert response.status_code in (200, 201), (
         f"Expected 200 or 201, got ({response.status_code}): {response.text}"
@@ -16,15 +19,15 @@ def test_create_application_returns_201(
     assert "id" in body
 
     # Manual cleanup since this test directly exercises the POST endpoint
-    cleanup = authenticated_session.delete(f"{base_url}/api/applications/{body['id']}")
+    cleanup = applications_client.delete_application(body["id"])
     assert cleanup.status_code in (200, 204)
 
 
 def test_get_application_by_id_returns_200(
-    authenticated_session, base_url, created_application
+    applications_client: ApplicationsClient, created_application
 ):
     app_id = created_application["id"]
-    response = authenticated_session.get(f"{base_url}/api/applications/{app_id}")
+    response = applications_client.get_application(app_id)
 
     assert response.status_code == 200
     body = response.json()
@@ -33,7 +36,7 @@ def test_get_application_by_id_returns_200(
 
 
 def test_update_application_returns_200(
-    authenticated_session, base_url, created_application
+    applications_client: ApplicationsClient, created_application
 ):
     app_id = created_application["id"]
     updated_payload = {
@@ -41,9 +44,7 @@ def test_update_application_returns_200(
         "job_title": "Senior QA Automation Engineer",
         "current_status": "Interview",
     }
-    response = authenticated_session.put(
-        f"{base_url}/api/applications/{app_id}", json=updated_payload
-    )
+    response = applications_client.update_application(app_id, updated_payload)
 
     assert response.status_code == 200
     body = response.json()
@@ -51,7 +52,7 @@ def test_update_application_returns_200(
     assert body["current_status"] == "Interview"
 
     # Confirm the update persisted in SQLite
-    get_response = authenticated_session.get(f"{base_url}/api/applications/{app_id}")
+    get_response = applications_client.get_application(app_id)
     assert get_response.status_code == 200
     persisted = get_response.json()
     assert persisted["job_title"] == updated_payload["job_title"]
@@ -59,14 +60,12 @@ def test_update_application_returns_200(
 
 
 def test_delete_application_removes_record(
-    authenticated_session, base_url, created_application
+    applications_client: ApplicationsClient, created_application
 ):
     app_id = created_application["id"]
-    delete_response = authenticated_session.delete(
-        f"{base_url}/api/applications/{app_id}"
-    )
+    delete_response = applications_client.delete_application(app_id)
     assert delete_response.status_code in (200, 204)
 
     # Verify the record no longer exists in SQLite
-    get_response = authenticated_session.get(f"{base_url}/api/applications/{app_id}")
+    get_response = applications_client.get_application(app_id)
     assert get_response.status_code == 404
