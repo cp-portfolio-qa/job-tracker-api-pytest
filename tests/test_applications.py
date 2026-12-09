@@ -39,6 +39,7 @@ def test_update_application_returns_200(
     updated_payload = {
         "company_id": created_application["company_id"],
         "job_title": "Senior QA Automation Engineer",
+        "current_status": "Interview",
     }
     response = authenticated_session.put(
         f"{base_url}/api/applications/{app_id}", json=updated_payload
@@ -46,13 +47,15 @@ def test_update_application_returns_200(
 
     assert response.status_code == 200
     body = response.json()
-    if "job_title" in body:
-        assert body["job_title"] == updated_payload["job_title"]
+    assert body["job_title"] == updated_payload["job_title"]
+    assert body["current_status"] == "Interview"
 
     # Confirm the update persisted in SQLite
     get_response = authenticated_session.get(f"{base_url}/api/applications/{app_id}")
     assert get_response.status_code == 200
-    assert get_response.json()["job_title"] == updated_payload["job_title"]
+    persisted = get_response.json()
+    assert persisted["job_title"] == updated_payload["job_title"]
+    assert persisted["current_status"] == "Interview"
 
 
 def test_delete_application_removes_record(
