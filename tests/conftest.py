@@ -3,60 +3,87 @@ import pytest
 import requests
 from dotenv import load_dotenv
 
+from clients.applications_client import ApplicationsClient
+from clients.auth_client import AuthClient
+from clients.companies_client import CompaniesClient
+
 load_dotenv()
 
 
 @pytest.fixture(scope="session")
 def base_url() -> str:
-    url = os.getenv("BASE_URL", "http://localhost:3000")
+    url = os.getenv("BASE_URL")
+    assert url, "BASE_URL environment variable is not set"
     return url.rstrip("/")
+
+
+@pytest.fixture(scope="session")
+def admin_credentials() -> dict[str, str]:
+    username = os.getenv("ADMIN_USERNAME")
+    password = os.getenv("ADMIN_PASSWORD")
+    assert username and password, "Admin credentials must be set in .env"
+    return {"username": username, "password": password}
 
 
 @pytest.fixture(scope="session")
 def api_session():
     session = requests.Session()
-    session.headers.update({"Accept": "application/json"})
+    session.headers.update({"Content-Type": "application/json"})
     yield session
     session.close()
 
 
 @pytest.fixture(scope="session")
-def authenticated_session(base_url: str):
-    username = os.getenv("ADMIN_USERNAME")
-    password = os.getenv("ADMIN_PASSWORD")
+def public_auth_client(api_session, base_url: str) -> AuthClient:
+    return AuthClient(api_session, base_url)
 
-    if not username or not password:
-        pytest.fail("ADMIN_USERNAME and ADMIN_PASSWORD must be set in .env")
 
-    session = requests.Session()
-    session.headers.update({"Accept": "application/json"})
-
-    response = session.post(
-        f"{base_url}/api/auth/login",
-        json={"username": username, "password": password},
+@pytest.fixture(scope="session")
+def authenticated_session(public_auth_client: AuthClient, admin_credentials: dict[str, str]):
+    response = public_auth_client.login(
+        username=admin_credentials["username"],
+        password=admin_credentials["password"],
     )
     assert response.status_code == 200, (
-        f"Authentication fixture failed ({response.status_code}): {response.text}"
+        f"Authentication setup failed ({response.status_code}): {response.text}"
     )
+    token = response.json().get("token")
+    assert token, "JWT token missing from login response"
 
-    # Support both JWT Bearer Token and cookie-based session authentication
-    body = response.json()
-    token = body.get("token") or body.get("accessToken")
-    if token:
-        session.headers.update({"Authorization": f"Bearer {token}"})
+    auth_session = requests.Session()
+    auth_session.headers.update(
+        {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {token}",
+        }
+    )
+    yield auth_session
+    auth_session.close()
 
-    yield session
-    session.close()
+
+@pytest.fixture(scope="session")
+def auth_client(authenticated_session, base_url: str) -> AuthClient:
+    return AuthClient(authenticated_session, base_url)
+
+
+@pytest.fixture(scope="session")
+def companies_client(authenticated_session, base_url: str) -> CompaniesClient:
+    return CompaniesClient(authenticated_session, base_url)
+
+
+@pytest.fixture(scope="session")
+def applications_client(authenticated_session, base_url: str) -> ApplicationsClient:
+    return ApplicationsClient(authenticated_session, base_url)
 
 
 @pytest.fixture(scope="function")
-def created_company(authenticated_session, base_url: str):
+def created_company(companies_client: CompaniesClient):
     payload = {
         "name": "Acme QA Corp",
+        "industry": "Software Testing",
+        "location": "Longueuil, QC",
     }
-    create_response = authenticated_session.post(
-        f"{base_url}/api/companies", json=payload
-    )
+    create_response = companies_client.create_company(payload)
     assert create_response.status_code in (200, 201), (
         f"Setup failed creating company ({create_response.status_code}): {create_response.text}"
     )
@@ -67,22 +94,17 @@ def created_company(authenticated_session, base_url: str):
 
     yield company
 
-    # Teardown: Remove the temporary company after the test completes
-    delete_response = authenticated_session.delete(
-        f"{base_url}/api/companies/{company_id}"
-    )
+    delete_response = companies_client.delete_company(company_id)
     assert delete_response.status_code in (200, 204, 404)
 
 
 @pytest.fixture(scope="function")
-def created_application(authenticated_session, base_url: str, created_company):
+def created_application(applications_client: ApplicationsClient, created_company):
     payload = {
         "company_id": created_company["id"],
         "job_title": "QA Automation Engineer",
     }
-    create_response = authenticated_session.post(
-        f"{base_url}/api/applications", json=payload
-    )
+    create_response = applications_client.create_application(payload)
     assert create_response.status_code in (200, 201), (
         f"Setup failed creating application ({create_response.status_code}): {create_response.text}"
     )
@@ -91,12 +113,7 @@ def created_application(authenticated_session, base_url: str, created_company):
     app_id = application.get("id")
     assert app_id is not None, f"Created application response missing 'id': {application}"
 
-    # Yield the newly created application dictionary to the test
     yield application
 
-    # Teardown: Always runs after the test finishes (even if assertions fail)
-    # Accept 404 in case the test itself deleted the record
-    delete_response = authenticated_session.delete(
-        f"{base_url}/api/applications/{app_id}"
-    )
+    delete_response = applications_client.delete_application(app_id)
     assert delete_response.status_code in (200, 204, 404)
