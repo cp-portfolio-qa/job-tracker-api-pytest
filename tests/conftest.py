@@ -1,4 +1,5 @@
 import os
+import uuid
 import pytest
 import requests
 from dotenv import load_dotenv
@@ -78,8 +79,9 @@ def applications_client(authenticated_session, base_url: str) -> ApplicationsCli
 
 @pytest.fixture(scope="function")
 def created_company(companies_client: CompaniesClient):
+    unique_suffix = uuid.uuid4().hex[:8]
     payload = {
-        "name": "Acme QA Corp",
+        "name": f"Acme QA Corp {unique_suffix}",
         "industry": "Software Testing",
         "location": "Longueuil, QC",
     }

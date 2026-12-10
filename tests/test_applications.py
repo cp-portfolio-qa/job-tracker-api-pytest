@@ -1,4 +1,6 @@
 from clients.applications_client import ApplicationsClient
+from schemas.application_schema import APPLICATION_SCHEMA
+from schemas.validator import validate_schema
 
 
 def test_create_application_returns_201(
@@ -14,9 +16,9 @@ def test_create_application_returns_201(
         f"Expected 200 or 201, got ({response.status_code}): {response.text}"
     )
     body = response.json()
+    validate_schema(body, APPLICATION_SCHEMA)
     assert body["company_id"] == payload["company_id"]
     assert body["job_title"] == payload["job_title"]
-    assert "id" in body
 
     # Manual cleanup since this test directly exercises the POST endpoint
     cleanup = applications_client.delete_application(body["id"])
@@ -31,6 +33,7 @@ def test_get_application_by_id_returns_200(
 
     assert response.status_code == 200
     body = response.json()
+    validate_schema(body, APPLICATION_SCHEMA)
     assert body["id"] == app_id
     assert body["company_id"] == created_application["company_id"]
 
@@ -48,6 +51,7 @@ def test_update_application_returns_200(
 
     assert response.status_code == 200
     body = response.json()
+    validate_schema(body, APPLICATION_SCHEMA)
     assert body["job_title"] == updated_payload["job_title"]
     assert body["current_status"] == "Interview"
 
@@ -55,6 +59,7 @@ def test_update_application_returns_200(
     get_response = applications_client.get_application(app_id)
     assert get_response.status_code == 200
     persisted = get_response.json()
+    validate_schema(persisted, APPLICATION_SCHEMA)
     assert persisted["job_title"] == updated_payload["job_title"]
     assert persisted["current_status"] == "Interview"
 
