@@ -4,9 +4,16 @@ import pytest
 import requests
 from dotenv import load_dotenv
 
+from clients.admin_client import AdminClient
 from clients.applications_client import ApplicationsClient
 from clients.auth_client import AuthClient
 from clients.companies_client import CompaniesClient
+from clients.contacts_client import ContactsClient
+from clients.documents_client import DocumentsClient
+from clients.job_categories_client import JobCategoriesClient
+from clients.settings_client import SettingsClient
+from clients.stages_client import StagesClient
+from clients.stats_client import StatsClient
 
 load_dotenv()
 
@@ -68,13 +75,48 @@ def auth_client(authenticated_session, base_url: str) -> AuthClient:
 
 
 @pytest.fixture(scope="session")
+def admin_client(authenticated_session, base_url: str) -> AdminClient:
+    return AdminClient(authenticated_session, base_url)
+
+
+@pytest.fixture(scope="session")
 def companies_client(authenticated_session, base_url: str) -> CompaniesClient:
     return CompaniesClient(authenticated_session, base_url)
 
 
 @pytest.fixture(scope="session")
+def job_categories_client(authenticated_session, base_url: str) -> JobCategoriesClient:
+    return JobCategoriesClient(authenticated_session, base_url)
+
+
+@pytest.fixture(scope="session")
 def applications_client(authenticated_session, base_url: str) -> ApplicationsClient:
     return ApplicationsClient(authenticated_session, base_url)
+
+
+@pytest.fixture(scope="session")
+def stages_client(authenticated_session, base_url: str) -> StagesClient:
+    return StagesClient(authenticated_session, base_url)
+
+
+@pytest.fixture(scope="session")
+def contacts_client(authenticated_session, base_url: str) -> ContactsClient:
+    return ContactsClient(authenticated_session, base_url)
+
+
+@pytest.fixture(scope="session")
+def documents_client(authenticated_session, base_url: str) -> DocumentsClient:
+    return DocumentsClient(authenticated_session, base_url)
+
+
+@pytest.fixture(scope="session")
+def settings_client(authenticated_session, base_url: str) -> SettingsClient:
+    return SettingsClient(authenticated_session, base_url)
+
+
+@pytest.fixture(scope="session")
+def stats_client(authenticated_session, base_url: str) -> StatsClient:
+    return StatsClient(authenticated_session, base_url)
 
 
 @pytest.fixture(scope="function")
