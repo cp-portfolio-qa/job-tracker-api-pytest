@@ -161,3 +161,60 @@ def created_application(applications_client: ApplicationsClient, created_company
 
     delete_response = applications_client.delete_application(app_id)
     assert delete_response.status_code in (200, 204, 404)
+
+
+@pytest.fixture(scope="function")
+def standard_user(admin_client: AdminClient, base_url: str):
+    """Creates a temporary non-admin user, completes initial password change, and cleans up."""
+    unique_suffix = uuid.uuid4().hex[:8]
+    username = f"qa_user_{unique_suffix}"
+    temp_password = "TempPass@2026!"
+    new_password = "NewUserPass@2026!"
+
+    create_res = admin_client.create_user(
+        {
+            "username": username,
+            "temporary_password": temp_password,
+            "role": "user",
+        }
+    )
+    assert create_res.status_code in (200, 201), (
+        f"Setup failed creating standard user ({create_res.status_code}): {create_res.text}"
+    )
+    user_data = create_res.json()
+    user_id = user_data["id"]
+
+    user_session = requests.Session()
+    user_session.headers.update({"Content-Type": "application/json"})
+
+    try:
+        user_auth = AuthClient(user_session, base_url)
+        login_res = user_auth.login(username, temp_password)
+        assert login_res.status_code == 200, f"Standard user login failed: {login_res.text}"
+        temp_token = login_res.json()["token"]
+        user_session.headers.update({"Authorization": f"Bearer {temp_token}"})
+
+        change_res = user_auth.change_password(temp_password, new_password)
+        assert change_res.status_code == 200, (
+            f"Standard user password change failed ({change_res.status_code}): {change_res.text}"
+        )
+
+        relogin_res = user_auth.login(username, new_password)
+        assert relogin_res.status_code == 200
+        active_token = relogin_res.json()["token"]
+        user_session.headers.update({"Authorization": f"Bearer {active_token}"})
+
+        yield {
+            "id": user_id,
+            "username": username,
+            "password": new_password,
+            "session": user_session,
+            "auth_client": AuthClient(user_session, base_url),
+            "admin_client": AdminClient(user_session, base_url),
+            "companies_client": CompaniesClient(user_session, base_url),
+            "applications_client": ApplicationsClient(user_session, base_url),
+        }
+    finally:
+        user_session.close()
+        del_res = admin_client.delete_user(user_id)
+        assert del_res.status_code in (200, 204, 404)
