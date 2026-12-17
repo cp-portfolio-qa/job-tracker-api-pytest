@@ -4,6 +4,8 @@ import pytest
 from clients.applications_client import ApplicationsClient
 from clients.companies_client import CompaniesClient
 
+pytestmark = pytest.mark.regression
+
 
 @pytest.mark.parametrize(
     "invalid_payload",

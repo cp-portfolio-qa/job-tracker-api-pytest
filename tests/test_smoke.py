@@ -1,5 +1,8 @@
 import os
 
+import pytest
+pytestmark = [pytest.mark.smoke, pytest.mark.regression]
+
 
 def test_login_with_valid_credentials_returns_200(api_session, base_url):
     payload = {

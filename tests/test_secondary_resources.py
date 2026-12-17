@@ -14,6 +14,9 @@ from schemas.secondary_schemas import (
 )
 from schemas.validator import validate_schema
 
+import pytest
+pytestmark = pytest.mark.regression
+
 
 def test_list_admin_users_returns_200_and_valid_schema(admin_client: AdminClient):
     response = admin_client.list_users()

@@ -1,0 +1,96 @@
+name: API Test Automation CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      marker:
+        description: "Pytest marker subset to run against the live API"
+        required: true
+        type: choice
+        default: "smoke"
+        options:
+          - smoke
+          - security
+          - e2e
+          - regression
+
+permissions:
+  contents: read
+
+jobs:
+  validate-suite:
+    name: Validate suite structure and markers
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Check Python syntax
+        run: python -m compileall -q clients schemas tests
+
+      - name: Verify pytest collection and strict markers
+        run: |
+          pytest --collect-only -q
+          pytest -m smoke --collect-only -q
+          pytest -m security --collect-only -q
+          pytest -m e2e --collect-only -q
+          pytest -m regression --collect-only -q
+
+  run-live-api-tests:
+    name: Run black-box API tests (manual)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run pytest against target API and generate HTML report
+        env:
+          BASE_URL: ${{ secrets.BASE_URL }}
+          ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          TEST_MARKER: ${{ inputs.marker }}
+        run: |
+          if [ -z "$BASE_URL" ] || [ -z "$ADMIN_USERNAME" ] || [ -z "$ADMIN_PASSWORD" ]; then
+            echo "::error::Missing required GitHub Secrets: BASE_URL, ADMIN_USERNAME, ADMIN_PASSWORD."
+            exit 1
+          fi
+          mkdir -p reports
+          pytest -m "$TEST_MARKER" -v --html=reports/report.html --self-contained-html
+
+      - name: Upload pytest HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-html-report-${{ inputs.marker }}
+          path: reports/report.html
+          if-no-files-found: warn
+          retention-days: 14

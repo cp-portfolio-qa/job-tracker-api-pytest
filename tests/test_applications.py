@@ -3,6 +3,10 @@ from schemas.application_schema import APPLICATION_SCHEMA
 from schemas.validator import validate_schema
 
 
+import pytest
+pytestmark = pytest.mark.regression
+
+
 def test_create_application_returns_201(
     applications_client: ApplicationsClient, created_company
 ):
