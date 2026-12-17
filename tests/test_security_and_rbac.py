@@ -3,6 +3,8 @@ from typing import Any
 import pytest
 import requests
 
+pytestmark = [pytest.mark.security, pytest.mark.regression]
+
 from clients.admin_client import AdminClient
 from clients.applications_client import ApplicationsClient
 from clients.auth_client import AuthClient

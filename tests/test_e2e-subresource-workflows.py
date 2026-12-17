@@ -9,6 +9,9 @@ from clients.documents_client import DocumentsClient
 from clients.stages_client import StagesClient
 from clients.stats_client import StatsClient
 
+import pytest
+pytestmark = [pytest.mark.e2e, pytest.mark.regression]
+
 
 def test_application_stages_full_crud_lifecycle(
     stages_client: StagesClient, created_application: dict[str, Any]
